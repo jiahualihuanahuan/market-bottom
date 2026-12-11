@@ -48,7 +48,11 @@ import {
 } from "./preview";
 
 // Kick (and share) PGLite bootstrap as soon as the auth server module loads.
-void ensureDbReady();
+// Nothing awaits this detached promise, so attach a handler: db.ts already logs
+// a failed PGLite bootstrap once, and real queries still fail through getSql().
+// Without the handler the same bootstrap error was logged again as an
+// unhandledRejection.
+void ensureDbReady().catch(() => undefined);
 
 /**
  * Preview secret must outlive module reloads: PGLite (and its session rows) is

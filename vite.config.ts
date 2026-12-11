@@ -178,6 +178,15 @@ export default defineConfig(({ command, isPreview }) => ({
             // manifest + head-tag middleware). Nitro v3 defaults serverDir to
             // false, so removing this silently unwires /?install=1 on deploys.
             serverDir: "./server",
+            // Keep PGLite out of the server bundle. Bundled into
+            // .output/server/_libs, it looks for its runtime assets
+            // (pglite.data, pglite.wasm, initdb.wasm) next to that chunk, where
+            // they are never emitted, and startup fails with ENOENT.
+            // "@electric-sql/pglite*" makes Nitro treat it as external and copy
+            // the whole package (assets included) into
+            // .output/server/node_modules, which the Docker run stage ships
+            // because it copies all of .output.
+            traceDeps: ["@electric-sql/pglite*"],
           }),
         ]
       : []),

@@ -105,6 +105,47 @@ function createNeonSql(): Promise<Sql> {
   return globalRef.__pgSqlPromise__;
 }
 
+/**
+ * Fail early, with one clear error, when PGLite's runtime assets are missing.
+ *
+ * PGLite loads pglite.data, pglite.wasm and initdb.wasm from beside its own
+ * module. When one is missing, its emscripten loader starts promises it never
+ * awaits (e.g. `n.then(...)` on the fs bundle), so each failed start leaks
+ * unhandledRejections on top of the real error. Checking first means PGLite is
+ * never constructed in that state. The thrown error propagates like any other
+ * bootstrap failure: logged once by the eager start below, and reported to
+ * callers of getSql().
+ *
+ * Only checked when Node can resolve the package to a real file. If it cannot
+ * (for example a bundler inlined PGLite), the check is skipped and PGLite
+ * reports any problem itself.
+ */
+async function assertPgliteAssetsPresent(): Promise<void> {
+  const { existsSync } = await import("node:fs");
+  const { createRequire } = await import("node:module");
+  const { dirname, join } = await import("node:path");
+
+  let distDir: string;
+  try {
+    const entry = createRequire(import.meta.url).resolve("@electric-sql/pglite");
+    distDir = dirname(entry);
+  } catch {
+    return;
+  }
+  if (!existsSync(distDir)) return;
+
+  const missing = ["pglite.data", "pglite.wasm", "initdb.wasm"]
+    .map((name) => join(distDir, name))
+    .filter((path) => !existsSync(path));
+  if (missing.length > 0) {
+    throw new Error(
+      `PGLite runtime assets missing: ${missing.join(", ")}. ` +
+        "The @electric-sql/pglite package must ship with its dist assets " +
+        "(see traceDeps in vite.config.ts).",
+    );
+  }
+}
+
 async function createPgliteSql(): Promise<Sql> {
   // Embedded Postgres, imported on demand so it never loads on the Neon path.
   // One file-backed instance per process. Readings are kept, so this is not
@@ -112,6 +153,7 @@ async function createPgliteSql(): Promise<Sql> {
   globalRef.__pgliteInstance__ ??= (async () => {
     const { mkdirSync } = await import("node:fs");
     const { PGlite } = await import("@electric-sql/pglite");
+    await assertPgliteAssetsPresent();
     const dataDir = process.env.PGLITE_DATA_DIR?.trim() || "data/pglite";
     mkdirSync(dataDir, { recursive: true });
     const pg = new PGlite({
@@ -236,7 +278,14 @@ const globalBoot = globalThis as typeof globalThis & {
 if (typeof window === "undefined" && dbSource === "pglite") {
   globalBoot.__pgBootstrapPromise__ ??= ensureDbReady().catch((err) => {
     globalBoot.__pgBootstrapPromise__ = undefined;
-    console.error("[db] PGLite bootstrap failed:", err);
-    throw err;
+    // Log the failure once, here, and settle this detached promise instead of
+    // rethrowing: nothing awaits it, so a rethrow only became an
+    // `unhandledRejection` on every attempt. The failure is not hidden — the
+    // slot is cleared, so the next getSql() retries and still rejects to its
+    // caller, which reports it (e.g. the "Database: ..." warning on the page).
+    console.error(
+      "[db] PGLite bootstrap failed; queries will retry and report the error:",
+      err,
+    );
   });
 }
