@@ -1,0 +1,33 @@
+# Market Bottom. Published host port 8731 was free here (8080 is the live preview).
+# Override with MARKET_BOTTOM_PORT=... if that host port is taken on another machine.
+# No addresses, passwords, or tokens belong in this file.
+
+services:
+  market-bottom:
+    build: .
+    image: market-bottom:local
+    restart: unless-stopped
+    ports:
+      - "${MARKET_BOTTOM_PORT:-8731}:3000"
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3000"
+      NODE_ENV: production
+      PGLITE_DATA_DIR: /data/pglite
+    volumes:
+      - market-data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+volumes:
+  market-data:

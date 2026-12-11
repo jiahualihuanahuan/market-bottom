@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-canvas: var(--ny-canvas);
+  --color-canvas-2: var(--ny-canvas-2);
+  --color-ink: var(--ny-ink);
+  --color-muted: var(--ny-muted);
+  --color-faint: var(--ny-faint);
+  --color-bronze: var(--ny-bronze);
+  --color-line: var(--ny-line);
+  --font-display: "Cormorant Garamond", "Noto Serif SC", Georgia, serif;
+  --font-sans: "Outfit", "Noto Sans SC", system-ui, sans-serif;
+}
+
+:root {
+  --ny-canvas: #12110f;
+  --ny-canvas-2: #1c1a17;
+  --ny-ink: #f3efe7;
+  --ny-muted: #c4bdb2;
+  --ny-faint: #8f877c;
+  --ny-bronze: #c4a27a;
+  --ny-line: #2e2b27;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --ny-canvas: #f3efe7;
+  --ny-canvas-2: #e7e1d6;
+  --ny-ink: #1a1916;
+  --ny-muted: #5e584e;
+  --ny-faint: #7a7368;
+  --ny-bronze: #8c6742;
+  --ny-line: #d8d0c4;
+  color-scheme: light;
+}
+
+@layer base {
+  html,
+  body {
+    background: var(--ny-canvas);
+    color: var(--ny-ink);
+    font-family: var(--font-sans);
+  }
+
+  body {
+    font-variant-numeric: tabular-nums;
+    text-rendering: optimizeLegibility;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 1px solid var(--ny-bronze);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tone {
+    transition:
+      background-color 250ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 250ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 250ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
